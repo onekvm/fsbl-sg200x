@@ -1923,6 +1923,10 @@ void cvx16_INT_ISR_08(void)
 
 	//----------------------------------------------------
 	cvx16_ddr_phy_power_on_seq2();
+	/* Keep DDR3 RESET# low for the JESD79-3 power-up interval before
+	 * allowing the DDR controller to progress to DFI init complete.
+	 */
+	udelay(200);
 	cvx16_set_dfi_init_complete();
 }
 

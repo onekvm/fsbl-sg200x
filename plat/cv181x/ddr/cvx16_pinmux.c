@@ -3,12 +3,76 @@
 #include <ddr_sys.h>
 #include <ddr_pkg_info.h>
 
+/*
+ * SG2002 DDR3 SiP bonding, from Sipeed LicheeRV-Nano-Build 20e95c97c346
+ * (fsbl/plat/cv181x/ddr/cvx16_pinmux.c). Each row covers PHYD 0x00..0x2c
+ * in register order, including byte swap and both DQ/DM maps.
+ */
+struct ddr3_pinmux {
+	uint32_t reg[12];
+};
+
+static const struct ddr3_pinmux etron_n20_2g = { .reg = {
+	0x08070D09, 0x06010B02, 0x0C000405, 0x13151403,
+	0x0A001612, 0x00110010, 0x00000000, 0x00000100,
+	0x20317546, 0x00000008, 0x67512308, 0x00000004,
+} };
+
+static const struct ddr3_pinmux etron_n25_2g = { .reg = {
+	0x08090D07, 0x00020506, 0x0C010B03, 0x13001504,
+	0x0A120014, 0x00101116, 0x00000000, 0x00000100,
+	0x82316547, 0x00000000, 0x76358120, 0x00000004,
+} };
+
+static const struct ddr3_pinmux unilc_n21_2g = { .reg = {
+	0x08070D09, 0x0605020B, 0x14040100, 0x1503000C,
+	0x0A120013, 0x00111016, 0x00000000, 0x00000100,
+	0x82135764, 0x00000000, 0x76513208, 0x00000004,
+} };
+
+static const struct ddr3_pinmux esmt_n21_2g_qfn = { .reg = {
+	0x08070D09, 0x0605020B, 0x14040100, 0x1503000C,
+	0x0A001213, 0x00111016, 0x00000000, 0x00000100,
+	0x82315764, 0x00000000, 0x67513208, 0x00000004,
+} };
+
+static const struct ddr3_pinmux esmt_n21_2g_bga = { .reg = {
+	0x08070D09, 0x0605020B, 0x14040100, 0x1503000C,
+	0x16001213, 0x0011100A, 0x00000000, 0x00000100,
+	0x82315746, 0x00000000, 0x67513208, 0x00000004,
+} };
+
+static void apply_ddr3_2g_pinmux(const struct ddr3_pinmux *map)
+{
+	/* Leave legacy PM 1 Gb (also 0x08) and other capacities untouched. */
+	if (get_ddr_capacity() != DDR_CAPACITY_2G)
+		return;
+
+	/* Match the SDK's write-DQ training steps only for the new SiPs. */
+	mmio_write_32(PHYD_BASE_ADDR + 0xa4, 0x02620504);
+	for (unsigned int i = 0; i < sizeof(map->reg) / sizeof(map->reg[0]); i++)
+		mmio_write_32(PHYD_BASE_ADDR + i * 4, map->reg[i]);
+}
+
 void cvx16_pinmux(void)
 {
 	uartlog("%s\n", __func__);
 	//		ddr_debug_wr32(0x4E);
 	//		ddr_debug_num_write();
 	switch (get_ddr_vendor()) {
+	case DDR_VENDOR_ETRON_N20_2G:
+		apply_ddr3_2g_pinmux(&etron_n20_2g);
+		break;
+	case DDR_VENDOR_ETRON_N25_2G:
+		apply_ddr3_2g_pinmux(&etron_n25_2g);
+		break;
+	case DDR_VENDOR_UNILC_N21_2G:
+		apply_ddr3_2g_pinmux(&unilc_n21_2g);
+		break;
+	case DDR_VENDOR_ESMT_N21_2G:
+		/* The SDK uses the BGA map for sample packages other than QFN88. */
+		apply_ddr3_2g_pinmux(get_pkg() == PKG_QFN ? &esmt_n21_2g_qfn : &esmt_n21_2g_bga);
+		break;
 	case DDR_VENDOR_NY_4G:
 		// DDR3_4G
 		mmio_write_32(0x0000 + PHYD_BASE_ADDR, 0x12141013);
