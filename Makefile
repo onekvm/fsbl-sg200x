@@ -172,6 +172,10 @@ $(eval $(call add_define_val,RTOS_FAST_IMAGE_TYPE,${RTOS_FAST_IMAGE_TYPE}))
 $(eval $(call add_define_val,RTOS_DUMP_PRINT_ENABLE,$(call yn10,${RTOS_DUMP_PRINT_ENABLE})))
 endif
 
+ifeq ($(NANOKVM_PCIE_DIAGNOSTICS),y)
+$(eval $(call add_define,NANOKVM_PCIE_DIAGNOSTICS))
+endif
+
 ifeq ($(OD_CLK_SEL),y)
 $(eval $(call add_define,OD_CLK_SEL))
 endif
