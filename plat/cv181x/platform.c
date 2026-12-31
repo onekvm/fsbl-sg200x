@@ -137,6 +137,17 @@ void sys_switch_all_to_pll(void)
 	mmio_write_32(0x03002034, 0x0); // REG_CLK_BYPASS_SEL1_REG
 }
 
+static void wait_for_cpu_pll(void)
+{
+	/* Configure both dividers and let the PLLs settle before selecting
+	 * the C906 sources. Early selection can stall a software reboot.
+	 */
+	udelay(200);
+#ifdef __riscv
+	mmio_write_32(0x03002020, 0x01800000);
+#endif
+}
+
 void sys_pll_od(void)
 {
 	// OD clk setting
@@ -197,10 +208,6 @@ void sys_pll_od(void)
 	// set mpll = 1050MHz
 	mmio_write_32(0x03002908, 0x05548101);
 
-	// set clk_sel_23: [23] clk_sel for clk_c906_0 = 1 (DIV_IN0_SRC_MUX)
-	// set clk_sel_24: [24] clk_sel for clk_c906_1 = 1 (DIV_IN0_SRC_MUX)
-	mmio_write_32(0x03002020, 0x01800000);
-
 	// set div, src_mux of clk_c906_0: [20:16]div_factor=1, [9:8]clk_src = 3 (mpll), 1050/1 = 1050MHz
 	mmio_write_32(0x03002130, 0x00010309);
 
@@ -248,8 +255,7 @@ void sys_pll_od(void)
 	// disable powerdown, cam0pll_d2_pd[1]/cam0pll_d3_pd[2] = 0
 	mmio_clrbits_32(0x030028AC, 0x6);
 
-	//wait for pll stable
-	udelay(200);
+	wait_for_cpu_pll();
 
 	// switch clock to PLL from xtal except clk_axi4 & clk_spi_nand
 	byp0_value &= (1 << 8 | //clk_spi_nand
@@ -327,10 +333,6 @@ void sys_pll_nd(int vc_overdrive)
 	// set mpll = 850MHz
 	mmio_write_32(0x03002908, 0x00448101);
 
-	// set clk_sel_23: [23] clk_sel for clk_c906_0 = 1 (DIV_IN0_SRC_MUX)
-	// set clk_sel_24: [24] clk_sel for clk_c906_1 = 1 (DIV_IN0_SRC_MUX)
-	mmio_write_32(0x03002020, 0x01800000);
-
 	// set div, src_mux of clk_c906_0: [20:16]div_factor=1, [9:8]clk_src = 3 (mpll), 850/1 = 850MHz
 	mmio_write_32(0x03002130, 0x00010309);
 
@@ -393,8 +395,7 @@ void sys_pll_nd(int vc_overdrive)
 	// disable powerdown, cam0pll_d2_pd[1]/cam0pll_d3_pd[2] = 0
 	mmio_clrbits_32(0x030028AC, 0x6);
 
-	//wait for pll stable
-	udelay(200);
+	wait_for_cpu_pll();
 
 	// switch clock to PLL from xtal except clk_axi4 & clk_spi_nand
 	byp0_value &= (1 << 8 | //clk_spi_nand
