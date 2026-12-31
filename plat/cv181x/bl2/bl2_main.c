@@ -6,6 +6,27 @@
 #include <delay_timer.h>
 #include <rom_api.h>
 
+#ifdef NANOKVM_PCIE_DIAGNOSTICS
+#include <mmio.h>
+
+#define NANOKVM_GPIOA_DATA 0x03020000
+#define NANOKVM_GPIOA_DIR  0x03020004
+#define NANOKVM_STA        (1U << 14)
+#define NANOKVM_WIFI_EN    (1U << 26)
+
+/* No DDR, C906L or console required. Leave STA low for U-Boot. */
+static void nanokvm_pulse(unsigned int count)
+{
+	while (count--) {
+		mmio_setbits_32(NANOKVM_GPIOA_DATA, NANOKVM_STA);
+		mdelay(140);
+		mmio_clrbits_32(NANOKVM_GPIOA_DATA, NANOKVM_STA);
+		mdelay(140);
+	}
+	mdelay(340);
+}
+#endif
+
 #ifdef RTOS_ENABLE_FREERTOS
 int init_comm_info(int ret)
 {
@@ -75,7 +96,19 @@ void bl2_main(void)
 
 	set_rtc_en_registers();
 
+#ifdef NANOKVM_PCIE_DIAGNOSTICS
+	/* As on the vendor board, keep Wi-Fi disabled for OLED detection.
+	 * U-Boot releases PA26 after its own reset interval. */
+	mmio_clrbits_32(NANOKVM_GPIOA_DATA, NANOKVM_STA | NANOKVM_WIFI_EN);
+	mmio_write_32(0x03001038, 3);
+	mmio_write_32(0x0300104c, 3);
+	mmio_setbits_32(NANOKVM_GPIOA_DIR, NANOKVM_STA | NANOKVM_WIFI_EN);
+	nanokvm_pulse(1);
+#endif
 	load_ddr();
+#ifdef NANOKVM_PCIE_DIAGNOSTICS
+	nanokvm_pulse(2);
+#endif
 
 #ifdef OD_CLK_SEL
 	mode = CLK_OD;
